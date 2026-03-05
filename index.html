@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Ejecutivo de Manufactura e Inyección</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f0f4f8; --card: #ffffff; --navy: #0f1b35;
+    --blue-primary: #1a56db; --blue-light: #93c5fd; --blue-mid: #3b82f6;
+    --green: #10b981; --amber: #f59e0b; --purple: #8b5cf6;
+    --text-primary: #0f1b35; --text-muted: #64748b; --text-xs: #94a3b8;
+    --border: #e2e8f0;
+  }
+  body { font-family: 'IBM Plex Sans', sans-serif; background: var(--bg); color: var(--text-primary); min-height: 100vh; }
+  .header { background: var(--navy); padding: 0 24px; height: 52px; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+  .header-icon { width:32px;height:32px;background:var(--blue-primary);border-radius:8px;display:flex;align-items:center;justify-content:center; }
+  .header-icon svg { width:18px;height:18px;fill:white; }
+  .header-title { font-size:15px;font-weight:600;color:white;letter-spacing:.01em;flex:1; }
+  .header-controls { display:flex;gap:8px;align-items:center; }
+  .ctrl-btn { display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:7px;padding:5px 12px;color:white;font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background .15s; }
+  .ctrl-btn:hover { background:rgba(255,255,255,.14); }
+  .ctrl-btn svg { width:13px;height:13px;opacity:.75; }
+  .mes-select { background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:7px;padding:5px 10px;color:white;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;outline:none; }
+  .mes-select option { color: #0f1b35; background: white; }
+  .status-badge { display:flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:rgba(255,255,255,.7);padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.05); }
+  .status-dot { width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.8s ease-in-out infinite; }
+  .status-dot.loading { background:var(--amber);animation:none; }
+  .status-dot.error { background:#ef4444;animation:none; }
+  .countdown { font-size:10px;font-weight:600;color:rgba(255,255,255,.5);min-width:38px;text-align:right; }
+  .main { padding:20px 24px 32px; }
+  .kpi-row { display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px; }
+  .kpi-card { background:var(--card);border-radius:12px;padding:18px 20px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid var(--border);position:relative;overflow:hidden;transition:opacity .3s; }
+  .kpi-card.refreshing { opacity:.6; }
+  .kpi-label { font-size:10px;font-weight:600;letter-spacing:.07em;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between; }
+  .kpi-label svg { width:16px;height:16px; }
+  .kpi-value { font-size:38px;font-weight:700;line-height:1;font-family:'IBM Plex Mono',monospace;margin-bottom:4px; }
+  .kpi-value.green { color:var(--green); }
+  .kpi-value.dark  { color:var(--text-primary); }
+  .kpi-value.amber { color:var(--amber); }
+  .kpi-badge { display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;margin-bottom:10px; }
+  .badge-green { background:#d1fae5;color:#065f46; }
+  .badge-amber { background:#fef3c7;color:#92400e; }
+  .badge-red { background:#fee2e2;color:#991b1b; }
+  .kpi-meta { font-size:10px;color:var(--text-xs);font-weight:500;letter-spacing:.04em; }
+  .sparkline-wrap { height:36px;margin:8px 0 4px;overflow:hidden; }
+  .sparkline-wrap svg { width:100%;height:100%; }
+  .progress-track { width:100%;height:8px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:10px 0 6px; }
+  .progress-fill { height:100%;border-radius:999px;transition:width .5s ease; }
+  .fill-navy { background:var(--navy); }
+  .mid-row { display:grid;grid-template-columns:1fr 420px;gap:16px;margin-bottom:16px; }
+  .section-card { background:var(--card);border-radius:12px;padding:20px 22px;box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid var(--border); }
+  .section-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:18px; }
+  .section-title { font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-primary); }
+  .section-tag { font-size:10px;font-weight:600;letter-spacing:.06em;color:var(--text-xs);text-transform:uppercase; }
+  .pmp-item { margin-bottom:20px; }
+  .pmp-item:last-child { margin-bottom:0; }
+  .pmp-label-row { display:flex;justify-content:space-between;margin-bottom:7px; }
+  .pmp-label { font-size:12px;font-weight:500;color:var(--text-muted); }
+  .pmp-values { font-size:12px;font-weight:600;color:var(--text-primary);font-family:'IBM Plex Mono',monospace; }
+  .pmp-track { position:relative;height:20px;background:#dbeafe;border-radius:6px;overflow:visible; }
+  .pmp-fill { height:100%;border-radius:6px;position:relative;transition:width .5s ease; }
+  .pmp-fill-blue { background:var(--blue-primary); }
+  .pmp-fill-indigo { background:#4f46e5; }
+  .pmp-marker { position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--navy);border-radius:2px;z-index:2;transition:left .5s ease; }
+  .pmp-capacity { position:absolute;top:0;right:0;bottom:0;background:#bfdbfe;border-radius:0 6px 6px 0; }
+  .pmp-legend { display:flex;gap:16px;margin-top:14px; }
+  .legend-item { display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:var(--text-xs);letter-spacing:.05em;text-transform:uppercase; }
+  .leg-dot { width:10px;height:10px;border-radius:2px; }
+  .leg-line { width:14px;height:3px;background:var(--navy);border-radius:2px; }
+  .activos-bar { display:flex;height:48px;border-radius:8px;overflow:hidden;margin-bottom:18px; }
+  .activos-seg { display:flex;align-items:center;justify-content:center;flex-direction:column;color:white;font-size:11px;font-weight:700;gap:1px;transition:flex .5s ease; }
+  .activos-seg span.seg-label { font-size:9px;font-weight:600;letter-spacing:.06em;opacity:.85; }
+  .seg-green  { background:var(--green); }
+  .seg-amber  { background:var(--amber); }
+  .seg-purple { background:var(--purple); }
+  .machine-list { list-style:none;display:flex;flex-direction:column;gap:10px; }
+  .machine-item { display:flex;align-items:center;justify-content:space-between;padding:2px 0; }
+  .machine-left { display:flex;align-items:center;gap:9px; }
+  .m-dot { width:11px;height:11px;border-radius:50%;flex-shrink:0; }
+  .m-dot-green  { background:var(--green); }
+  .m-dot-amber  { background:var(--amber); }
+  .m-dot-purple { background:var(--purple); }
+  .m-label { font-size:13px;font-weight:400;color:var(--text-muted); }
+  .m-count { font-size:13px;font-weight:700;color:var(--text-primary);font-family:'IBM Plex Mono',monospace; }
+  .bot-row { display:grid;grid-template-columns:1fr 420px;gap:16px; }
+  .pareto-list { display:flex;flex-direction:column;gap:14px; }
+  .pareto-item { display:flex;align-items:center;gap:12px; }
+  .pareto-cat { font-size:10px;font-weight:700;letter-spacing:.07em;color:var(--text-muted);text-transform:uppercase;width:90px;flex-shrink:0; }
+  .pareto-bar-wrap { flex:1;position:relative;height:22px;background:#f1f5f9;border-radius:5px;overflow:hidden; }
+  .pareto-fill { height:100%;border-radius:5px;transition:width .5s ease; }
+  .p-purple  { background:linear-gradient(90deg,#7c3aed,#a78bfa); }
+  .p-purple2 { background:linear-gradient(90deg,#6d28d9,#8b5cf6); }
+  .p-amber   { background:linear-gradient(90deg,#d97706,#fbbf24); }
+  .p-amber2  { background:linear-gradient(90deg,#b45309,#f59e0b); }
+  .pareto-val { font-size:13px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--text-primary);width:36px;text-align:right;flex-shrink:0; }
+  .resina-total { text-align:center;margin-bottom:16px; }
+  .resina-label { font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text-xs);margin-bottom:4px; }
+  .resina-value { font-size:52px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--text-primary);line-height:1; }
+  .resina-value span { font-size:24px;font-weight:500;color:var(--text-muted); }
+  .resina-bar { display:flex;height:36px;border-radius:8px;overflow:hidden;margin-bottom:14px; }
+  .r-seg { display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;transition:flex .5s ease; }
+  .r-blue   { background:var(--blue-primary); }
+  .r-amber  { background:var(--amber); }
+  .r-purple { background:var(--purple); }
+  .resina-legend { display:flex; }
+  .r-leg-item { flex:1;padding:10px 14px;border-left:3px solid; }
+  .r-leg-blue   { border-color:var(--blue-primary); }
+  .r-leg-amber  { border-color:var(--amber); }
+  .r-leg-purple { border-color:var(--purple); }
+  .r-leg-label { font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-xs);margin-bottom:3px; }
+  .r-leg-val { font-size:18px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--text-primary); }
+  .r-leg-unit { font-size:11px;font-weight:500;color:var(--text-muted); }
+  .resina-footer { display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--border); }
+  .r-metric { font-size:9px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text-xs); }
+  .r-live { display:flex;align-items:center;gap:5px;font-size:10px;font-weight:600;color:var(--green); }
+  .live-dot { width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse 1.8s ease-in-out infinite; }
+  .error-banner { background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:10px 16px;margin-bottom:16px;font-size:12px;color:#991b1b;display:none; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
+  @media(max-width:1100px){ .kpi-row{grid-template-columns:repeat(2,1fr)} .mid-row,.bot-row{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="header-icon">
+    <svg viewBox="0 0 20 20"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
+  </div>
+  <span class="header-title">Dashboard Ejecutivo de Manufactura e Inyección</span>
+  <div class="header-controls">
+    <select class="mes-select" id="mesSelect" onchange="onMesChange()">
+      <option value="">Cargando...</option>
+    </select>
+    <div class="status-badge">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Conectando...</span>
+    </div>
+    <span class="countdown" id="countdown">60s</span>
+  </div>
+</header>
+
+<main class="main">
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="kpi-row">
+    <div class="kpi-card" id="card-oee">
+      <div class="kpi-label">OEE (Efectividad Global)
+        <svg viewBox="0 0 16 16" fill="none" stroke="#10b981" stroke-width="2"><polyline points="1,12 5,7 9,9 15,3"/></svg>
+      </div>
+      <div class="kpi-value green" id="val-oee">—</div>
+      <div class="sparkline-wrap"><svg viewBox="0 0 200 40" preserveAspectRatio="none">
+        <defs><linearGradient id="sp1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".3"/><stop offset="100%" stop-color="#3b82f6" stop-opacity=".02"/></linearGradient></defs>
+        <path d="M0,32 L20,28 L40,30 L60,22 L80,25 L100,18 L120,20 L140,14 L160,16 L180,10 L200,8 L200,40 L0,40Z" fill="url(#sp1)"/>
+        <path d="M0,32 L20,28 L40,30 L60,22 L80,25 L100,18 L120,20 L140,14 L160,16 L180,10 L200,8" fill="none" stroke="#3b82f6" stroke-width="1.8"/>
+      </svg></div>
+      <div class="kpi-meta" id="meta-oee">META: —</div>
+    </div>
+
+    <div class="kpi-card" id="card-prod">
+      <div class="kpi-label">Producción de Piezas
+        <svg viewBox="0 0 16 16" fill="none" stroke="#94a3b8" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><polyline points="6,8 8,6 10,8"/><line x1="8" y1="6" x2="8" y2="11"/></svg>
+      </div>
+      <div class="kpi-value dark" id="val-prod">—</div>
+      <div style="margin:6px 0 8px"><span class="kpi-badge" id="badge-prod">—</span></div>
+    </div>
+
+    <div class="kpi-card" id="card-scrap">
+      <div class="kpi-label">Índice de Scrap / Rechazo
+        <svg viewBox="0 0 16 16" fill="none" stroke="#f59e0b" stroke-width="1.5"><path d="M8 2l6 12H2L8 2z"/><line x1="8" y1="7" x2="8" y2="10"/><circle cx="8" cy="12.5" r=".6" fill="#f59e0b"/></svg>
+      </div>
+      <div class="kpi-value amber" id="val-scrap">—</div>
+      <div style="margin:6px 0 8px"><span class="kpi-badge" id="badge-scrap">—</span></div>
+    </div>
+
+    <div class="kpi-card" id="card-util">
+      <div class="kpi-label">Utilización de Capacidad
+        <svg viewBox="0 0 16 16" fill="none" stroke="#94a3b8" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"/><line x1="5" y1="6" x2="11" y2="6"/><line x1="5" y1="9" x2="9" y2="9"/></svg>
+      </div>
+      <div class="kpi-value dark" id="val-util">—</div>
+      <div class="progress-track"><div class="progress-fill fill-navy" id="bar-util" style="width:0%"></div></div>
+      <div class="kpi-meta" id="meta-util">META: —</div>
+    </div>
+  </div>
+
+  <div class="mid-row">
+    <div class="section-card">
+      <div class="section-head">
+        <span class="section-title">Cumplimiento del Plan Maestro (PMP)</span>
+        <span class="section-tag">Real vs Meta</span>
+      </div>
+      <div class="pmp-item">
+        <div class="pmp-label-row">
+          <span class="pmp-label">Piezas Inyectadas vs Meta Mensual</span>
+          <span class="pmp-values" id="pmp-iny-vals">— / —</span>
+        </div>
+        <div class="pmp-track">
+          <div class="pmp-capacity" style="width:100%"></div>
+          <div class="pmp-fill pmp-fill-blue" id="pmp-iny-fill" style="width:0%"></div>
+          <div class="pmp-marker" id="pmp-iny-marker" style="left:0%"></div>
+        </div>
+      </div>
+      <div class="pmp-item">
+        <div class="pmp-label-row">
+          <span class="pmp-label">Piezas Ensambladas vs Meta Mensual</span>
+          <span class="pmp-values" id="pmp-ens-vals">— / —</span>
+        </div>
+        <div class="pmp-track">
+          <div class="pmp-capacity" style="width:100%;background:#c7d2fe;"></div>
+          <div class="pmp-fill pmp-fill-indigo" id="pmp-ens-fill" style="width:0%"></div>
+          <div class="pmp-marker" id="pmp-ens-marker" style="left:0%"></div>
+        </div>
+      </div>
+      <div class="pmp-legend">
+        <div class="legend-item"><div class="leg-dot" style="background:#1a56db"></div> Real</div>
+        <div class="legend-item"><div class="leg-dot" style="background:#bfdbfe"></div> Capacidad</div>
+        <div class="legend-item"><div class="leg-line"></div> Marcador Meta</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head"><span class="section-title">Disponibilidad de Activos</span></div>
+      <div class="activos-bar">
+        <div class="activos-seg seg-green" id="seg-op" style="flex:1"><span class="seg-label">OP</span><span id="pct-op">—</span></div>
+        <div class="activos-seg seg-amber" id="seg-smed" style="flex:0"><span class="seg-label">SMED</span><span id="pct-smed">—</span></div>
+        <div class="activos-seg seg-purple" id="seg-falla" style="flex:0"><span class="seg-label">FALLA</span><span id="pct-falla">—</span></div>
+      </div>
+      <ul class="machine-list">
+        <li class="machine-item">
+          <div class="machine-left"><div class="m-dot m-dot-green"></div><span class="m-label">Operando</span></div>
+          <span class="m-count" id="cnt-op">—</span>
+        </li>
+        <li class="machine-item">
+          <div class="machine-left"><div class="m-dot m-dot-amber"></div><span class="m-label">Cambio de Molde (SMED)</span></div>
+          <span class="m-count" id="cnt-smed">—</span>
+        </li>
+        <li class="machine-item">
+          <div class="machine-left"><div class="m-dot m-dot-purple"></div><span class="m-label">Paro por Falla / Avería</span></div>
+          <span class="m-count" id="cnt-falla">—</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="bot-row">
+    <div class="section-card">
+      <div class="section-head">
+        <span class="section-title">Pérdidas por Tiempo Muerto (Pareto)</span>
+        <span class="section-tag">Horas Perdidas</span>
+      </div>
+      <div class="pareto-list">
+        <div class="pareto-item">
+          <span class="pareto-cat">Mecánico</span>
+          <div class="pareto-bar-wrap"><div class="pareto-fill p-purple" id="bar-mec" style="width:0%"></div></div>
+          <span class="pareto-val" id="val-mec">—</span>
+        </div>
+        <div class="pareto-item">
+          <span class="pareto-cat">Eléctrico</span>
+          <div class="pareto-bar-wrap"><div class="pareto-fill p-purple2" id="bar-elec" style="width:0%"></div></div>
+          <span class="pareto-val" id="val-elec">—</span>
+        </div>
+        <div class="pareto-item">
+          <span class="pareto-cat">Sin Material</span>
+          <div class="pareto-bar-wrap"><div class="pareto-fill p-amber" id="bar-mat" style="width:0%"></div></div>
+          <span class="pareto-val" id="val-mat">—</span>
+        </div>
+        <div class="pareto-item">
+          <span class="pareto-cat">Operador</span>
+          <div class="pareto-bar-wrap"><div class="pareto-fill p-amber2" id="bar-oper" style="width:0%"></div></div>
+          <span class="pareto-val" id="val-oper">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">
+        <span class="section-title">Balance y Consumo de Resinas</span>
+        <span class="section-tag">Inventario Procesado</span>
+      </div>
+      <div class="resina-total">
+        <div class="resina-label">Total de Resina Procesada</div>
+        <div class="resina-value" id="val-resina-total">—<span> Ton</span></div>
+      </div>
+      <div class="resina-bar">
+        <div class="r-seg r-blue"   id="rseg-virgen" style="flex:1">—</div>
+        <div class="r-seg r-amber"  id="rseg-remol"  style="flex:0">—</div>
+        <div class="r-seg r-purple" id="rseg-master" style="flex:0">—</div>
+      </div>
+      <div class="resina-legend">
+        <div class="r-leg-item r-leg-blue">
+          <div class="r-leg-label">Resina Virgen</div>
+          <div class="r-leg-val" id="leg-virgen">—<span class="r-leg-unit"> Ton</span></div>
+        </div>
+        <div class="r-leg-item r-leg-amber">
+          <div class="r-leg-label">Remolido</div>
+          <div class="r-leg-val" id="leg-remol">—<span class="r-leg-unit"> Ton</span></div>
+        </div>
+        <div class="r-leg-item r-leg-purple">
+          <div class="r-leg-label">Master / Adit.</div>
+          <div class="r-leg-val" id="leg-master">—<span class="r-leg-unit"> Ton</span></div>
+        </div>
+      </div>
+      <div class="resina-footer">
+        <span class="r-metric">Métrica: Toneladas Métricas</span>
+        <div class="r-live"><div class="live-dot"></div> Actualización en Tiempo Real</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── CONFIGURACIÓN ──────────────────────────────────────────────────────────
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQxWmjzgooKS3RhAUjh24F9nxzsbIV4UZd2vQ59aFsbph_3_GfSvBCO7m9shGApviEoRXvDtKJelra3/pub?gid=572338862&single=true&output=csv";
+const REFRESH_INTERVAL = 60; // segundos
+
+// ── ESTADO GLOBAL ──────────────────────────────────────────────────────────
+let allData = [];
+let currentMes = null;
+let countdown = REFRESH_INTERVAL;
+let countdownTimer = null;
+
+// ── PARSEO CSV ─────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split('\n').map(l => l.replace(/\r/g, ''));
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = line.split(',');
+    const row = {};
+    headers.forEach((h, i) => { row[h] = (vals[i] || '').trim(); });
+    return row;
+  }).filter(row => row['Mes'] && row['Mes'].trim() !== '');
+}
+
+// ── NÚMERO ─────────────────────────────────────────────────────────────────
+function n(val, fallback = 0) {
+  const v = parseFloat((val || '').replace(/,/g, ''));
+  return isNaN(v) ? fallback : v;
+}
+
+function fmt(val, decimals = 0) {
+  if (val === null || val === undefined || val === '') return '—';
+  const num = parseFloat(val);
+  if (isNaN(num)) return '—';
+  return num.toLocaleString('es-MX', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+// ── CARGA DE DATOS ──────────────────────────────────────────────────────────
+async function fetchData() {
+  setStatus('loading', 'Actualizando...');
+  try {
+    const url = SHEET_CSV_URL + '&cachebust=' + Date.now();
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const text = await resp.text();
+    allData = parseCSV(text);
+
+    if (allData.length === 0) throw new Error('Sin datos en la hoja');
+
+    // Poblar selector de meses
+    const select = document.getElementById('mesSelect');
+    const mesesConDatos = allData.filter(row => {
+      // Verificar que el mes tiene al menos OEE_Real
+      return row['OEE_Real'] && row['OEE_Real'].trim() !== '';
+    });
+
+    const opts = allData.map(row => row['Mes']);
+    select.innerHTML = opts.map(m => `<option value="${m}">${m}</option>`).join('');
+
+    // Seleccionar el último mes con datos reales o el primero
+    const mesConDatos = mesesConDatos.length > 0 ? mesesConDatos[mesesConDatos.length - 1]['Mes'] : allData[0]['Mes'];
+    if (!currentMes || !opts.includes(currentMes)) {
+      currentMes = mesConDatos;
+    }
+    select.value = currentMes;
+
+    hideError();
+    setStatus('ok', 'Actualizado');
+    renderDashboard(currentMes);
+    resetCountdown();
+  } catch (err) {
+    setStatus('error', 'Error de conexión');
+    showError('No se pudo cargar la hoja: ' + err.message + '. Reintentando en ' + REFRESH_INTERVAL + 's.');
+    console.error(err);
+    resetCountdown();
+  }
+}
+
+// ── RENDER ──────────────────────────────────────────────────────────────────
+function renderDashboard(mes) {
+  const row = allData.find(r => r['Mes'] === mes);
+  if (!row) return;
+
+  // ── KPI: OEE ────────────────────────────────────────────────────────────
+  const oeeReal = n(row['OEE_Real']);
+  const oeeMeta = n(row['OEE_Meta']);
+  document.getElementById('val-oee').textContent = oeeReal ? fmt(oeeReal, 1) + '%' : '—';
+  document.getElementById('meta-oee').textContent = oeeMeta ? 'META: ' + fmt(oeeMeta, 1) + '%' : 'META: —';
+
+  // ── KPI: Producción ──────────────────────────────────────────────────────
+  const prodReal = n(row['Produccion_Real']);
+  const prodAnt  = n(row['Produccion_Anterior']);
+  document.getElementById('val-prod').textContent = prodReal ? fmt(prodReal) : '—';
+  if (prodReal && prodAnt) {
+    const diff = ((prodReal - prodAnt) / prodAnt * 100).toFixed(1);
+    const badge = document.getElementById('badge-prod');
+    badge.textContent = (diff >= 0 ? '▲ +' : '▼ ') + diff + '% vs periodo anterior';
+    badge.className = 'kpi-badge ' + (diff >= 0 ? 'badge-green' : 'badge-red');
+  } else {
+    document.getElementById('badge-prod').textContent = '—';
+    document.getElementById('badge-prod').className = 'kpi-badge badge-green';
+  }
+
+  // ── KPI: Scrap ───────────────────────────────────────────────────────────
+  const scrapReal = n(row['Scrap_Real']);
+  const scrapAnt  = n(row['Scrap_Anterior']);
+  document.getElementById('val-scrap').textContent = scrapReal ? fmt(scrapReal, 1) + '%' : '—';
+  if (scrapReal && scrapAnt) {
+    const diff = (scrapReal - scrapAnt).toFixed(1);
+    const badge = document.getElementById('badge-scrap');
+    badge.textContent = (diff > 0 ? '▲ +' : '▼ ') + diff + '% vs periodo anterior';
+    badge.className = 'kpi-badge ' + (diff <= 0 ? 'badge-green' : 'badge-amber');
+  } else {
+    document.getElementById('badge-scrap').textContent = '—';
+    document.getElementById('badge-scrap').className = 'kpi-badge badge-amber';
+  }
+
+  // ── KPI: Utilización ─────────────────────────────────────────────────────
+  const utilReal = n(row['Utilizacion_Real']);
+  const utilMeta = n(row['Utilizacion_Meta']);
+  document.getElementById('val-util').textContent = utilReal ? fmt(utilReal, 0) + '%' : '—';
+  document.getElementById('bar-util').style.width = Math.min(utilReal, 100) + '%';
+  document.getElementById('meta-util').textContent = utilMeta ? 'META: ' + fmt(utilMeta, 0) + '%' : 'META: —';
+
+  // ── PMP Inyección ─────────────────────────────────────────────────────────
+  const pmpInyReal = n(row['PMP_Iny_Real']);
+  const pmpInyMeta = n(row['PMP_Iny_Meta']);
+  document.getElementById('pmp-iny-vals').textContent =
+    fmt(pmpInyReal) + ' / ' + fmt(pmpInyMeta);
+  const pctIny = pmpInyMeta > 0 ? Math.min((pmpInyReal / pmpInyMeta) * 100, 100) : 0;
+  document.getElementById('pmp-iny-fill').style.width = pctIny + '%';
+  document.getElementById('pmp-iny-marker').style.left = pctIny + '%';
+
+  // ── PMP Ensamble ──────────────────────────────────────────────────────────
+  const pmpEnsReal = n(row['PMP_Ens_Real']);
+  const pmpEnsMeta = n(row['PMP_Ens_Meta']);
+  document.getElementById('pmp-ens-vals').textContent =
+    fmt(pmpEnsReal) + ' / ' + fmt(pmpEnsMeta);
+  const pctEns = pmpEnsMeta > 0 ? Math.min((pmpEnsReal / pmpEnsMeta) * 100, 100) : 0;
+  document.getElementById('pmp-ens-fill').style.width = pctEns + '%';
+  document.getElementById('pmp-ens-marker').style.left = pctEns + '%';
+
+  // ── Activos ───────────────────────────────────────────────────────────────
+  const pctOp   = n(row['Maq_Operando_Pct']);
+  const pctSmed = n(row['Maq_SMED_Pct']);
+  const pctFall = n(row['Maq_Falla_Pct']);
+  const cntOp   = n(row['Maq_Operando_Cant']);
+  const cntSmed = n(row['Maq_SMED_Cant']);
+  const cntFall = n(row['Maq_Falla_Cant']);
+
+  document.getElementById('seg-op').style.flex    = pctOp   || 1;
+  document.getElementById('seg-smed').style.flex  = pctSmed || 0;
+  document.getElementById('seg-falla').style.flex = pctFall || 0;
+  document.getElementById('pct-op').textContent   = pctOp   ? fmt(pctOp, 0) + '%' : '—';
+  document.getElementById('pct-smed').textContent = pctSmed ? fmt(pctSmed, 0) + '%' : '—';
+  document.getElementById('pct-falla').textContent= pctFall ? fmt(pctFall, 0) + '%' : '—';
+  document.getElementById('cnt-op').textContent   = cntOp   ? fmt(cntOp) + ' Máq.' : '—';
+  document.getElementById('cnt-smed').textContent = cntSmed ? fmt(cntSmed) + ' Máq.' : '—';
+  document.getElementById('cnt-falla').textContent= cntFall ? fmt(cntFall) + ' Máq.' : '—';
+
+  // ── Pareto ────────────────────────────────────────────────────────────────
+  const pMec  = n(row['Paro_Mecanico_H']);
+  const pElec = n(row['Paro_Electrico_H']);
+  const pMat  = n(row['Paro_Material_H']);
+  const pOper = n(row['Paro_Operador_H']);
+  const maxP  = Math.max(pMec, pElec, pMat, pOper, 1);
+
+  document.getElementById('val-mec').textContent  = pMec  ? fmt(pMec, 0) + 'h' : '—';
+  document.getElementById('val-elec').textContent = pElec ? fmt(pElec, 0) + 'h' : '—';
+  document.getElementById('val-mat').textContent  = pMat  ? fmt(pMat, 0) + 'h' : '—';
+  document.getElementById('val-oper').textContent = pOper ? fmt(pOper, 0) + 'h' : '—';
+  document.getElementById('bar-mec').style.width  = (pMec  / maxP * 100) + '%';
+  document.getElementById('bar-elec').style.width = (pElec / maxP * 100) + '%';
+  document.getElementById('bar-mat').style.width  = (pMat  / maxP * 100) + '%';
+  document.getElementById('bar-oper').style.width = (pOper / maxP * 100) + '%';
+
+  // ── Resinas ───────────────────────────────────────────────────────────────
+  const rTotal  = n(row['Resina_Total_Ton']);
+  const rVirgen = n(row['Resina_Virgen_Ton']);
+  const rRemol  = n(row['Remolido_Ton']);
+  const rMaster = n(row['Master_Ton']);
+  const rSum    = rVirgen + rRemol + rMaster || 1;
+
+  const valEl = document.getElementById('val-resina-total');
+  valEl.innerHTML = (rTotal ? fmt(rTotal, 1) : '—') + '<span> Ton</span>';
+
+  document.getElementById('rseg-virgen').style.flex = rVirgen || 0;
+  document.getElementById('rseg-remol').style.flex  = rRemol  || 0;
+  document.getElementById('rseg-master').style.flex = rMaster || 0;
+
+  const pctV = rVirgen ? Math.round(rVirgen / rSum * 100) : 0;
+  const pctR = rRemol  ? Math.round(rRemol  / rSum * 100) : 0;
+  const pctM = rMaster ? Math.round(rMaster / rSum * 100) : 0;
+  document.getElementById('rseg-virgen').textContent = pctV ? pctV + '%' : '';
+  document.getElementById('rseg-remol').textContent  = pctR ? pctR + '%' : '';
+  document.getElementById('rseg-master').textContent = pctM ? pctM + '%' : '';
+
+  document.getElementById('leg-virgen').innerHTML = (rVirgen ? fmt(rVirgen, 1) : '—') + '<span class="r-leg-unit"> Ton</span>';
+  document.getElementById('leg-remol').innerHTML  = (rRemol  ? fmt(rRemol, 1) : '—') + '<span class="r-leg-unit"> Ton</span>';
+  document.getElementById('leg-master').innerHTML = (rMaster ? fmt(rMaster, 1) : '—') + '<span class="r-leg-unit"> Ton</span>';
+}
+
+// ── UI HELPERS ──────────────────────────────────────────────────────────────
+function setStatus(state, text) {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  dot.className = 'status-dot' + (state !== 'ok' ? ' ' + state : '');
+  txt.textContent = text;
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBanner');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+function hideError() {
+  document.getElementById('errorBanner').style.display = 'none';
+}
+
+function onMesChange() {
+  currentMes = document.getElementById('mesSelect').value;
+  renderDashboard(currentMes);
+}
+
+// ── COUNTDOWN ───────────────────────────────────────────────────────────────
+function resetCountdown() {
+  countdown = REFRESH_INTERVAL;
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    countdown--;
+    document.getElementById('countdown').textContent = countdown + 's';
+    if (countdown <= 0) {
+      clearInterval(countdownTimer);
+      fetchData();
+    }
+  }, 1000);
+}
+
+// ── INICIO ───────────────────────────────────────────────────────────────────
+fetchData();
+</script>
+</body>
+</html>
